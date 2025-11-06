@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>VULTERGRK.exe</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: #000;
+            color: #fff;
+            font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Inter', 'Helvetica Neue', Arial, sans-serif;
+            overflow: hidden;
+            cursor: none;
+            touch-action: none;
+        }
+
+        @media (pointer: coarse) {
+            body {
+                cursor: default;
+            }
+        }
+
+        #cursor {
+            position: fixed;
+            width: 20px;
+            height: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            pointer-events: none;
+            z-index: 10000;
+            transition: transform 0.1s ease;
+            display: none;
+        }
+
+        @media (pointer: fine) {
+            #cursor {
+                display: block;
+            }
+        }
+
+        #cursor.active {
+            transform: scale(1.5);
+            border-color: rgba(255, 255, 255, 0.8);
+        }
+
+        .logo {
+            position: fixed;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 1000;
+            opacity: 0;
+            animation: logoFadeIn 2s ease forwards;
+        }
+
+        .logo svg {
+            max-width: 140px;
+            height: auto;
+            filter: drop-shadow(0 0 15px rgba(255, 255, 255, 0.3));
+        }
+
+        @keyframes logoFadeIn {
+            to { opacity: 0.7; }
+        }
+
+        .noise {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            opacity: 0.05;
+            z-index: 1;
+            background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 400 400' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+            animation: noise 0.2s infinite;
+        }
+
+        .glitch-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            pointer-events: none;
+            z-index: 3;
+            opacity: 0;
+            animation: glitchOverlay 8s ease-in-out infinite;
+        }
+
+        @keyframes glitchOverlay {
+            0%, 90% { opacity: 0; }
+            92% { 
+                opacity: 0.15;
+                background: linear-gradient(90deg, rgba(255,0,0,0.1) 0%, transparent 10%, rgba(0,255,255,0.1) 20%, transparent 30%);
+                transform: translateX(0);
+            }
+            94% {
+                opacity: 0.2;
+                background: linear-gradient(90deg, transparent 0%, rgba(0,255,0,0.1) 10%, transparent 20%, rgba(255,0,255,0.1) 30%);
+                transform: translateX(-5px);
+            }
+            96% {
+                opacity: 0.1;
+                transform: translateX(5px);
+            }
+            100% { opacity: 0; transform: translateX(0); }
+        }
+
+        @keyframes noise {
+            0%, 100% { transform: translate(0, 0); }
+            10% { transform: translate(-5%, -5%); }
+            20% { transform: translate(-10%, 5%); }
+            30% { transform: translate(5%, -10%); }
+            40% { transform: translate(-5%, 15%); }
+            50% { transform: translate(-10%, 5%); }
+            60% { transform: translate(15%, 0); }
+            70% { transform: translate(0, 10%); }
+            80% { transform: translate(-15%, 0); }
+            90% { transform: translate(10%, 5%); }
+        }
+
+        .container {
+            position: relative;
+            z-index: 2;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            padding: 30px 20px;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .line {
+            font-size: 17px;
+            line-height: 1.7;
+            margin-bottom: 10px;
+            opacity: 0;
+            font-weight: 300;
+            letter-spacing: 0.5px;
+            text-shadow: 0 0 3px rgba(255, 255, 255, 0.3);
+        }
+
+        .line.show {
+            opacity: 1;
+            animation: fadeIn 0.3s ease forwards;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .glitch {
+            animation: glitch 0.3s infinite;
+        }
+
+        @keyframes glitch {
+            0% { transform: translate(0); filter: hue-rotate(0deg); }
+            20% { transform: translate(-2px, 2px); filter: hue-rotate(90deg); }
+            40% { transform: translate(-2px, -2px); filter: hue-rotate(180deg); }
+            60% { transform: translate(2px, 2px); filter: hue-rotate(270deg); }
+            80% { transform: translate(2px, -2px); filter: hue-rotate(360deg); }
+            100% { transform: translate(0); filter: hue-rotate(0deg); }
+        }
+
+        .canvas-container {
+            margin-top: 20px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 4px;
+            overflow: hidden;
+            background: rgba(0, 0, 0, 0.5);
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 300px;
+            touch-action: none;
+        }
+
+        .draw-instruction {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        .screen-glitch {
+            animation: screenGlitch 0.1s infinite;
+        }
+
+        @keyframes screenGlitch {
+            0% { transform: translate(0); }
+            20% { transform: translate(-5px, 5px); }
+            40% { transform: translate(-5px, -5px); }
+            60% { transform: translate(5px, 5px); }
+            80% { transform: translate(5px, -5px); }
+            100% { transform: translate(0); }
+        }
+
+        .fragment {
+            font-size: 22px;
+            font-weight: 400;
+            margin: 25px 0;
+            padding: 25px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            text-align: center;
+            letter-spacing: 1px;
+            line-height: 1.5;
+            text-shadow: 0 0 5px rgba(255, 255, 255, 0.5);
+        }
+
+        .scan-line {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: rgba(255, 255, 255, 0.1);
+            animation: scan 4s linear infinite;
+            pointer-events: none;
+            z-index: 100;
+        }
+
+        @keyframes scan {
+            0% { top: 0; }
+            100% { top: 100%; }
+        }
+
+        .vignette {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            box-shadow: inset 0 0 150px rgba(0, 0, 0, 0.8);
+            z-index: 99;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px 15px;
+            }
+            .line {
+                font-size: 15px;
+            }
+            .fragment {
+                font-size: 18px;
+                padding: 20px;
+            }
+            .logo svg {
+                max-width: 110px;
+            }
+            canvas {
+                height: 250px;
+            }
+        }
+
+        @media (max-height: 700px) {
+            canvas {
+                height: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="noise"></div>
+    <div class="glitch-overlay"></div>
+    <div class="scan-line"></div>
+    <div class="vignette"></div>
+    <div id="cursor"></div>
+    
+    <div class="logo">
+        <svg width="900" height="300" viewBox="0 0 900 300" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <text x="50%" y="50%" dominant-baseline="middle" text-anchor="middle" fill="white" font-family="'Brush Script MT', cursive" font-size="140" font-style="italic" font-weight="bold" letter-spacing="-5">VULTERRY</text>
+        </svg>
+    </div>
+    
+    <div class="container" id="container"></div>
+
+    <script>
+        console.log("%cVULTERRY was never a brand. It was a mirror.", "color:#00ffc8; font-family:monospace; font-size:14px");
+
+        // Audio context
+        const audioContext = new (window.AudioContext || window.webkitAudioContext)();
+        let masterGain = null;
+
+        function initAudio() {
+            if (audioContext.state === 'suspended') {
+                audioContext.resume();
+            }
+            
+            masterGain = audioContext.createGain();
+            masterGain.gain.setValueAtTime(0, audioContext.currentTime);
+            masterGain.connect(audioContext.destination);
+            masterGain.gain.linearRampToValueAtTime(1, audioContext.currentTime + 2);
+            
+            createAmbientSound();
+            createDramaticLayer();
+            createCinematicPad();
+        }
+
+        function createAmbientSound() {
+            const osc1 = audioContext.createOscillator();
+            const gain1 = audioContext.createGain();
+            osc1.type = 'sine';
+            osc1.frequency.setValueAtTime(55, audioContext.currentTime);
+            gain1.gain.setValueAtTime(0.2, audioContext.currentTime);
+            
+            const osc2 = audioContext.createOscillator();
+            const gain2 = audioContext.createGain();
+            osc2.type = 'sine';
+            osc2.frequency.setValueAtTime(82.5, audioContext.currentTime);
+            gain2.gain.setValueAtTime(0.15, audioContext.currentTime);
+            
+            const lfo = audioContext.createOscillator();
+            const lfoGain = audioContext.createGain();
+            lfo.frequency.setValueAtTime(0.15, audioContext.currentTime);
+            lfoGain.gain.setValueAtTime(4, audioContext.currentTime);
+            lfo.connect(lfoGain);
+            lfoGain.connect(osc1.frequency);
+            
+            const filter = audioContext.createBiquadFilter();
+            filter.type = 'lowpass';
+            filter.frequency.setValueAtTime(600, audioContext.currentTime);
+            
+            osc1.connect(gain1);
+            osc2.connect(gain2);
+            gain1.connect(filter);
+            gain2.connect(filter);
+            filter.connect(masterGain);
+            
+            osc1.start();
+            osc2.start();
+            lfo.start();
+        }
+
+        function createCinematicPad() {
+            const frequencies = [220, 277.18, 329.63];
+            frequencies.forEach((freq, index) => {
+                const osc = audioContext.createOscillator();
+                const gain = audioContext.createGain();
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(freq, audioContext.currentTime);
+                
+                const volume = 0.08 / (index + 1);
+                gain.gain.setValueAtTime(0, audioContext.currentTime);
+                gain.gain.linearRampToValueAtTime(volume, audioContext.currentTime + 3);
+                
+                osc.connect(gain);
+                gain.connect(masterGain);
+                osc.start();
+            });
+        }
+
+        function createDramaticLayer() {
+            const subBass = audioContext.createOscillator();
+            const subGain = audioContext.createGain();
+            subBass.type = 'sine';
+            subBass.frequency.setValueAtTime(27.5, audioContext.currentTime);
+            subGain.gain.setValueAtTime(0, audioContext.currentTime);
+            
+            subBass.connect(subGain);
+            subGain.connect(masterGain);
+            subBass.start();
+            
+            setInterval(() => {
+                const now = audioContext.currentTime;
+                subGain.gain.cancelScheduledValues(now);
+                subGain.gain.setValueAtTime(0, now);
+                subGain.gain.linearRampToValueAtTime(0.18, now + 2.5);
+                subGain.gain.linearRampToValueAtTime(0, now + 5);
+            }, 12000);
+        }
+
+        function createTensionSound() {
+            const osc = audioContext.createOscillator();
+            const gain = audioContext.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(130, audioContext.currentTime);
+            
+            const now = audioContext.currentTime;
+            gain.gain.setValueAtTime(0, now);
+            gain.gain.linearRampToValueAtTime(0.15, now + 0.8);
+            gain.gain.linearRampToValueAtTime(0, now + 1.5);
+            
+            osc.frequency.linearRampToValueAtTime(65, now + 1.5);
+            
+            osc.connect(gain);
+            gain.connect(masterGain);
+            osc.start(now);
+            osc.stop(now + 1.5);
+        }
+
+        // Cursor personalizado (solo desktop)
+        const cursor = document.getElementById('cursor');
+        document.addEventListener('mousemove', (e) => {
+            cursor.style.left = e.clientX - 10 + 'px';
+            cursor.style.top = e.clientY - 10 + 'px';
+        });
+        document.addEventListener('mousedown', () => cursor.classList.add('active'));
+        document.addEventListener('mouseup', () => cursor.classList.remove('active'));
+
+        const container = document.getElementById('container');
+        let currentStep = 0;
+
+        const questions = [
+            {
+                q: "¿Quién serías si nadie te estuviera mirando?\n\ndibújalo_",
+                type: "draw",
+                response: "tu esencia no necesita palabras_"
+            },
+            {
+                q: "Si Dios existe, ¿por qué a veces se siente tan ausente?\n\ntransfórmalo en trazo_",
+                type: "draw",
+                response: "el vacío también es respuesta_"
+            },
+            {
+                q: "olvida el lenguaje_\ndibuja lo que queda de ti cuando apagas las luces_",
+                type: "draw",
+                response: "el trazo tiembla, pero respira_"
+            }
+        ];
+
+        const finalMessages = [
+            "Lo que duele también enseña.",
+            "Moriste muchas veces antes de nacer.",
+            "El amor y la locura eran la misma señal.",
+            "Tu alma sigue buscando la canción que olvidó.",
+            "El silencio tiene más respuestas que los libros.",
+            "Eres el reflejo que Dios usó para mirarse.",
+            "Ya no eres humano, eres símbolo.",
+            "La vida es un glitch, disfrútalo antes de que se repita."
+        ];
+
+        function sleep(ms) {
+            return new Promise(resolve => setTimeout(resolve, ms));
+        }
+
+        async function typeText(text, element, speed = 25, speak = false) {
+            element.classList.add('show');
+            if (speak) speakMystical(text);
+            for (let char of text) {
+                element.textContent += char;
+                await sleep(speed);
+            }
+        }
+
+        function speakMystical(text) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(text);
+                const setVoice = () => {
+                    const voices = speechSynthesis.getVoices();
+                    const mysticalVoice = voices.find(v => 
+                        v.name.includes('Female') || 
+                        v.name.includes('Samantha') ||
+                        v.lang.includes('es')
+                    ) || voices[0];
+                    utterance.voice = mysticalVoice;
+                };
+                if (speechSynthesis.getVoices().length > 0) {
+                    setVoice();
+                } else {
+                    speechSynthesis.addEventListener('voiceschanged', setVoice);
+                }
+                utterance.rate = 0.7;
+                utterance.pitch = 0.75;
+                utterance.volume = 0.9;
+                speechSynthesis.speak(utterance);
+            }
+        }
+
+        function createLine(text = '') {
+            const line = document.createElement('div');
+            line.className = 'line';
+            line.textContent = text;
+            container.appendChild(line);
+            return line;
+        }
+
+        async function phase1() {
+            initAudio();
+            await sleep(800);
+            
+            const lines = [
+                "archivo: VULTERGRK.exe",
+                "estado: CORRUPTO_",
+                "restaurando fragmentos de conciencia...",
+                "conexión establecida_",
+                "",
+                "toca para continuar"
+            ];
+
+            for (let text of lines) {
+                const line = createLine();
+                await typeText(text, line, text === "" ? 0 : 30);
+                await sleep(text === "" ? 150 : 300);
+            }
+
+            const continueHandler = () => {
+                document.removeEventListener('click', continueHandler);
+                document.removeEventListener('touchstart', continueHandler);
+                container.innerHTML = '';
+                processQuestions();
+            };
+
+            document.addEventListener('click', continueHandler);
+            document.addEventListener('touchstart', continueHandler);
+        }
+
+        async function processQuestions() {
+            if (currentStep < questions.length) {
+                const q = questions[currentStep];
+                await drawPhase(q);
+            } else {
+                await finalPhase();
+            }
+        }
+
+        async function drawPhase(q) {
+            await sleep(400);
+            
+            const instructions = q.q.split('\n');
+            for (let inst of instructions) {
+                if (inst.trim()) {
+                    const line = createLine();
+                    await typeText(inst, line, 25, true);
+                    await sleep(200);
+                }
+            }
+
+            await sleep(400);
+
+            const canvasContainer = document.createElement('div');
+            canvasContainer.className = 'canvas-container';
+            const canvas = document.createElement('canvas');
+            canvas.width = 600;
+            canvas.height = 300;
+            canvasContainer.appendChild(canvas);
+            container.appendChild(canvasContainer);
+
+            const instruction = document.createElement('div');
+            instruction.className = 'draw-instruction';
+            instruction.textContent = 'presiona Enter cuando termines_';
+            container.appendChild(instruction);
+
+            const ctx = canvas.getContext('2d');
+            ctx.strokeStyle = '#fff';
+            ctx.lineWidth = 2;
+            ctx.lineCap = 'round';
+
+            let drawing = false;
+            let hasDrawn = false;
+
+            // Mouse events
+            canvas.addEventListener('mousedown', (e) => {
+                drawing = true;
+                hasDrawn = true;
+                const rect = canvas.getBoundingClientRect();
+                ctx.beginPath();
+                ctx.moveTo(e.clientX - rect.left, e.clientY - rect.top);
+            });
+
+            canvas.addEventListener('mousemove', (e) => {
+                if (drawing) {
+                    const rect = canvas.getBoundingClientRect();
+                    ctx.lineTo(e.clientX - rect.left, e.clientY - rect.top);
+                    ctx.stroke();
+                }
+            });
+
+            canvas.addEventListener('mouseup', () => drawing = false);
+
+            // Touch events
+            canvas.addEventListener('touchstart', (e) => {
+                e.preventDefault();
+                drawing = true;
+                hasDrawn = true;
+                const rect = canvas.getBoundingClientRect();
+                const touch = e.touches[0];
+                ctx.beginPath();
+                ctx.moveTo(touch.clientX - rect.left, touch.clientY - rect.top);
+            });
+
+            canvas.addEventListener('touchmove', (e) => {
+                e.preventDefault();
+                if (drawing) {
+                    const rect = canvas.getBoundingClientRect();
+                    const touch = e.touches[0];
+                    ctx.lineTo(touch.clientX - rect.left, touch.clientY - rect.top);
+                    ctx.stroke();
+                }
+            });
+
+            canvas.addEventListener('touchend', () => drawing = false);
+
+            // Esperar Enter
+            await new Promise(resolve => {
+                const enterHandler = (e) => {
+                    if (e.key === 'Enter') {
+                        document.removeEventListener('keydown', enterHandler);
+                        resolve();
+                    }
+                };
+                document.addEventListener('keydown', enterHandler);
+            });
+
+            await sleep(600);
+            const response = createLine();
+            await typeText(q.response, response, 25);
+            await sleep(1200);
+
+            createTensionSound();
+            container.innerHTML = '';
+            currentStep++;
+            await processQuestions();
+        }
+
+        async function finalPhase() {
+            await sleep(800);
+            
+            createTensionSound();
+            container.classList.add('screen-glitch');
+            
+            const glitchLines = [
+                "error__",
+                "el sistema ha observado tu caos_"
+            ];
+
+            for (let text of glitchLines) {
+                const line = createLine();
+                line.classList.add('glitch');
+                await typeText(text, line, 25);
+                await sleep(500);
+            }
+
+            await sleep(1200);
+            container.classList.remove('screen-glitch');
+            container.innerHTML = '';
+            
+            await sleep(800);
+            
+            const line1 = createLine();
+            await typeText("revelación final_", line1, 30);
+            await sleep(600);
+            
+            const line2 = createLine();
+            await typeText("tu frecuencia es:", line2, 30);
+            await sleep(800);
+
+            const fragmentText = finalMessages[Math.floor(Math.random() * finalMessages.length)];
+            const fragmentDiv = document.createElement('div');
+            fragmentDiv.className = 'fragment';
+            container.appendChild(fragmentDiv);
+            
+            await sleep(400);
+            await typeText(fragmentText, fragmentDiv, 35, true);
+            await sleep(1800);
+
+            const line3 = createLine();
+            await typeText("coordenadas transferidas_", line3, 30);
+            await sleep(600);
+
+            const line4 = createLine();
+            await typeText("busca a KDA_", line4, 30);
+            await sleep(600);
+
+            const line5 = createLine();
+            await typeText("él tiene tu fragmento físico_", line5, 30);
+        }
+
+        phase1();
+    </script>
+</body>
+</html>
