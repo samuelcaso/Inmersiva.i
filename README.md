@@ -1,0 +1,2 @@
+# Inmersiva.i
+IA GENERADORA DE EMOCIONES
